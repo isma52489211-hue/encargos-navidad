@@ -1698,10 +1698,25 @@
       return n.toLocaleString('es-ES', { maximumFractionDigits: 3 });
     }
 
+    // Envases que se pueden pedir además de kg, unidades y cajas
+    const ENVASES = {
+      bolsa: 'bolsas', bandeja: 'bandejas', paquete: 'paquetes', lata: 'latas', tarrina: 'tarrinas',
+      saco: 'sacos', malla: 'mallas', tarro: 'tarros', bote: 'botes', 'ración': 'raciones'
+    };
+
+    function pluralEnvase(envase) {
+      return ENVASES[envase] || envase + 's';
+    }
+
+    function hayCantidad(p) {
+      return !!(p.kg || p.unidades || p.cajas || p.envases);
+    }
+
     function textoCantidad(item) {
       if (item.kg) return formatearNumero(item.kg) + ' kg';
       if (item.unidades) return formatearNumero(item.unidades) + ' ud';
       if (item.cajas) return formatearNumero(item.cajas) + (item.cajas === 1 ? ' caja' : ' cajas');
+      if (item.envases) return formatearNumero(item.envases) + ' ' + (item.envases === 1 ? item.envase : pluralEnvase(item.envase));
       return 'cantidad sin indicar';
     }
 
@@ -1730,6 +1745,8 @@
           <option value="kg">kg</option>
           <option value="ud">ud</option>
           <option value="caja">caja</option>
+          <option value="bolsa">bolsa</option>
+          <option value="bandeja">bandeja</option>
         </select>
         <button type="button" class="lp-quitar" aria-label="Quitar producto">✕</button>
       `;
@@ -1793,7 +1810,9 @@
             producto,
             kg: cantidadValida && unidad === 'kg' ? cantidad : null,
             unidades: cantidadValida && unidad === 'ud' ? cantidad : null,
-            cajas: cantidadValida && unidad === 'caja' ? cantidad : null
+            cajas: cantidadValida && unidad === 'caja' ? cantidad : null,
+            envase: cantidadValida && ENVASES[unidad] ? unidad : null,
+            envases: cantidadValida && ENVASES[unidad] ? cantidad : null
           });
         }
       });
@@ -1843,6 +1862,13 @@
       } else if (p.cajas) {
         linea.querySelector('.lp-cantidad').value = p.cajas;
         linea.querySelector('.lp-unidad').value = 'caja';
+      } else if (p.envases) {
+        const selector = linea.querySelector('.lp-unidad');
+        if (![...selector.options].some((o) => o.value === p.envase)) {
+          selector.add(new Option(p.envase, p.envase));
+        }
+        linea.querySelector('.lp-cantidad').value = p.envases;
+        selector.value = p.envase;
       }
     }
 
@@ -2466,6 +2492,7 @@
         if (p.kg) return formatearNumero(p.kg) + ' kg de ' + p.producto.toLowerCase();
         if (p.unidades) return formatearNumero(p.unidades) + ' ' + p.producto.toLowerCase();
         if (p.cajas) return formatearNumero(p.cajas) + (p.cajas === 1 ? ' caja de ' : ' cajas de ') + p.producto.toLowerCase();
+        if (p.envases) return textoCantidad(p) + ' de ' + p.producto.toLowerCase();
         return p.producto.toLowerCase();
       }).join(', ');
     }
@@ -2611,7 +2638,7 @@
     function resumenUltimoEncargo(c) {
       const u = ultimoEncargo(c);
       const productos = u.productos.map((p) =>
-        (p.kg || p.unidades || p.cajas ? textoCantidad(p) + ' ' : '') + p.producto).join(', ');
+        (hayCantidad(p) ? textoCantidad(p) + ' ' : '') + p.producto).join(', ');
       return productos + (u.fechaRecogida ? ' (' + formatearFechaDia(u.fechaRecogida) + ')' : '');
     }
 
@@ -3445,7 +3472,7 @@
 
       document.getElementById('top-productos').textContent = top.length
         ? '🐟 Lo más pedido: ' + top.map((p) =>
-          p.nombre + ' (' + (p.kg ? formatearNumero(p.kg) + ' kg' : p.cajas ? formatearNumero(p.cajas) + ' cajas' : formatearNumero(p.unidades) + ' ud') + ')'
+          p.nombre + (p.kg ? ' (' + formatearNumero(p.kg) + ' kg)' : p.cajas ? ' (' + formatearNumero(p.cajas) + ' cajas)' : p.unidades ? ' (' + formatearNumero(p.unidades) + ' ud)' : '')
         ).join(' · ')
         : 'Todavía no hay encargos esta temporada.';
 
@@ -3525,13 +3552,13 @@
     const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
 
     // Palabras que terminan la descripción de un producto
-    const CORTE_PRODUCTO = new Set(['caja', 'cajas', 'y', 'e', 'para', 'cliente', 'clienta', 'en', 'con', 'el', 'la',
+    const CORTE_PRODUCTO = new Set(['pa', 'unidades', 'unidad', 'piezas', 'pieza', 'bolsa', 'bolsas', 'bandeja', 'bandejas', 'caja', 'cajas', 'y', 'e', 'para', 'cliente', 'clienta', 'en', 'con', 'el', 'la',
       'los', 'las', 'telefono', 'movil', 'numero', 'senal', 'que', 'a', 'al', 'nombre', 'se', 'llama',
       'tambien', 'ademas', 'mas', 'otro', 'otra', 'otros', 'otras', 'por', 'tienda', 'recoger',
       'recoge', 'ha', 'sin', 'senor', 'senora', 'don', 'dona', 'kilos', 'kilo', 'gramos']);
 
     // Palabras que nunca forman parte del nombre del cliente
-    const RELLENO = new Set(['anade', 'anadir', 'anademe', 'agrega', 'agregar', 'nuevo', 'nueva', 'caja', 'cajas', 'para', 'de', 'del', 'el', 'la', 'los', 'las', 'y', 'e', 'en', 'con',
+    const RELLENO = new Set(['pa', 'baena', 'vaena', 'luque', 'luke', 'zuheros', 'zueros', 'suheros', 'sueros', 'zuero', 'mencia', 'donamencia', 'pueblo', 'unidades', 'unidad', 'ud', 'uds', 'piezas', 'pieza', 'bolsa', 'bolsas', 'bandeja', 'bandejas', 'paquete', 'paquetes', 'lata', 'latas', 'tarrina', 'tarrinas', 'saco', 'sacos', 'malla', 'mallas', 'racion', 'raciones', 'docena', 'docenas', 'anade', 'anadir', 'anademe', 'agrega', 'agregar', 'nuevo', 'nueva', 'caja', 'cajas', 'para', 'de', 'del', 'el', 'la', 'los', 'las', 'y', 'e', 'en', 'con',
       'a', 'al', 'cliente', 'clienta', 'nombre', 'se', 'llama', 'encargo', 'pedido', 'pedir', 'pide',
       'quiere', 'quiero', 'necesita', 'necesito', 'apunta', 'apuntame', 'apuntalo', 'anota',
       'anotame', 'pon', 'ponme', 'ponle', 'ponlo', 'guarda', 'guardalo', 'hola', 'vale', 'oye',
@@ -3545,7 +3572,7 @@
       'noche', 'hoy']);
 
     // Palabras tras las que suele venir el nombre
-    const PISTAS_NOMBRE = new Set(['para', 'cliente', 'clienta', 'nombre', 'llama', 'parte',
+    const PISTAS_NOMBRE = new Set(['pa', 'para', 'cliente', 'clienta', 'nombre', 'llama', 'parte',
       'senor', 'senora', 'don', 'dona']);
 
     const PARTICULAS_NOMBRE = new Set(['de', 'del', 'la', 'las', 'los']);
@@ -3595,9 +3622,15 @@
       const cientos = Object.keys(CIENTOS).join('|');
       const extra = (m) => (m === 'medio' ? 0.5 : m === 'cuarto' ? 0.25 : 0);
       // El tercer dato de cada regla es el tipo de cantidad (si no se pone, kilos)
+      const envases = 'bolsas?|bandejas?|paquetes?|latas?|tarrinas?|sacos?|mallas?|tarros?|botes?|raciones|racion';
+      const envaseDe = (palabra) => (palabra === 'raciones' || palabra === 'racion' ? 'ración' : palabra.replace(/s$/, ''));
       const reglas = [
         [new RegExp('(\\d+(?:[.,]\\d+)?|' + num + '|media)\\s+cajas?\\b', 'g'), (m) => aNumero(m[1]), 'cajas'],
         [/\bcaja\b/g, () => 1, 'cajas'],
+        [new RegExp('(\\d+(?:[.,]\\d+)?|' + num + ')\\s+(?:unidades|unidad|uds?|piezas?)\\b', 'g'), (m) => aNumero(m[1]), 'unidades'],
+        [new RegExp('(\\d+(?:[.,]\\d+)?|' + num + '|media)\\s+(' + envases + ')\\b', 'g'),
+          (m) => ({ valor: aNumero(m[1]), envase: envaseDe(m[2]) }), 'envase'],
+        [/\b(bolsa|bandeja|paquete|malla|saco)\b/g, (m) => ({ valor: 1, envase: m[1] }), 'envase'],
         [/\bcuarto\s+y\s+mitad\b/g, () => 0.375],
         [/(\d+(?:[.,]\d+)?)\s*(?:kilos?|kilogramos?|kgs?)\b(?:\s+y\s+(medio|cuarto))?/g,
           (m) => aNumero(m[1]) + extra(m[2])],
@@ -3610,6 +3643,8 @@
         [/\bun\s+cuarto(?:\s+de\s+kilo)?\b/g, () => 0.25],
         [new RegExp('\\b(' + cientos + ')\\s+gramos\\b', 'g'), (m) => CIENTOS[m[1]] / 1000],
         [/\bkilo\b/g, () => 1],
+        // "y medio de almejas": medio kilo
+        [/\bmedio(?=\s+de\s)/g, () => 0.5],
         // "cinco de bacaladilla": en la pescadería, sin unidad se entiende kilos
         [new RegExp('\\b(\\d+(?:[.,]\\d+)?|' + num.replace(/\bun\|uno\|una\|/, '') + ')(?=\\s+de\\s+(?!(?:' + MESES.join('|') + ')\\b))', 'g'),
           (m) => aNumero(m[1])]
@@ -3623,12 +3658,16 @@
         while ((m = regla.exec(t))) {
           const inicio = m.index;
           const fin = m.index + m[0].length;
-          const valor = calcular(m);
+          const resultado = calcular(m);
+          const valor = typeof resultado === 'object' ? resultado.valor : resultado;
           if (valor > 0 && !solapa(inicio, fin)) {
             const redondeado = Math.round(valor * 1000) / 1000;
             encontradas.push({
-              kg: tipo === 'cajas' ? null : redondeado,
+              kg: !tipo ? redondeado : null,
               cajas: tipo === 'cajas' ? redondeado : null,
+              unidades: tipo === 'unidades' ? redondeado : null,
+              envase: tipo === 'envase' ? resultado.envase : null,
+              envases: tipo === 'envase' ? redondeado : null,
               inicio,
               fin
             });
@@ -3725,10 +3764,10 @@
     // ---------- Tienda y señal ----------
     function buscarTienda(t) {
       const reglas = [
-        [/\b(?:dona\s+)?mencia\b/, 'Doña Mencía'],
-        [/\bbaena\b/, 'Baena'],
-        [/\bluque\b/, 'Luque'],
-        [/\bzuheros\b/, 'Zuheros']
+        [/\b(?:(?:dona|don|la)\s+)?mencia\b|\bdonamencia\b/, 'Doña Mencía'],
+        [/\b[bv]aena\b/, 'Baena'],
+        [/\blu(?:qu|k)e\b/, 'Luque'],
+        [/\b[zs]uh?err?os?\b/, 'Zuheros']
       ];
       for (const [regla, tienda] of reglas) {
         const m = regla.exec(t);
@@ -3746,34 +3785,86 @@
     }
 
     // ---------- Descripción del producto ----------
-    // Lee palabras hacia delante: "boquerones gordos", "merluza de pincho"...
-    function leerDescripcion(t, desde, hasta, maxPalabras, original) {
+    // Detrás del pescado solo se aceptan palabras que lo describen
+    // ("gambas rojas", "boquerones gordos", "merluza de pincho", "en rodajas").
+    // Cualquier otra palabra ya no es producto: suele ser el nombre del cliente.
+    function variantesDe(base) {
+      if (base.endsWith('o')) return [base, base.slice(0, -1) + 'a', base + 's', base.slice(0, -1) + 'as'];
+      if (base.endsWith('e')) return [base, base + 's'];
+      if (/[aeiou]$/.test(base)) return [base, base + 's'];
+      return [base, base + 'es'];
+    }
+
+    const DESCRIPTORES = new Set([
+      'grande', 'gordo', 'pequeno', 'chico', 'mediano', 'fresco', 'congelado', 'cocido', 'crudo',
+      'limpio', 'entero', 'rojo', 'blanco', 'negro', 'salvaje', 'pelado', 'ahumado', 'desalado',
+      'vivo', 'gallego', 'nacional', 'fileteado', 'troceado', 'abierto', 'cortado', 'hermoso',
+      'bueno', 'especial', 'extra', 'tigre', 'real', 'fino', 'gordito', 'grandecito', 'cocer'
+    ].flatMap(variantesDe));
+
+    // "de ..." que sigue siendo parte del producto (origen, tamaño...)
+    const ORIGENES = new Set(['huelva', 'sanlucar', 'isla', 'pais', 'palamos', 'galicia', 'cadiz',
+      'malaga', 'almeria', 'motril', 'burela', 'racion', 'pincho', 'bandeja', 'roca', 'playa', 'ria',
+      'costa', 'estero', 'vivero', 'cultivo', 'mar', 'lonja', 'anzuelo', 'arrastre', 'tamano', 'primera']);
+
+    // Dos palabras que describen: "en rodajas", "sin cabeza", "para cocer"
+    const DESCRIPTOR_DOBLE = {
+      en: ['rodajas', 'filetes', 'trozos', 'lomos', 'tacos', 'dados', 'medallones', 'mariposa'],
+      sin: ['cabeza', 'espinas', 'piel', 'limpiar', 'tripa'],
+      para: ['cocer', 'freir', 'plancha', 'horno', 'guisar', 'sopa', 'paella', 'caldo', 'rebozar']
+    };
+
+    // sinCabeza: leer solo la descripción (el pescado ya se ha encontrado antes)
+    function leerDescripcion(t, desde, hasta, maxPalabras, original, sinCabeza) {
       const lista = palabras(t).filter((p) => p.inicio >= desde && p.inicio < hasta);
       const tomadas = [];
+      let i = 0;
       let finAnterior = desde;
 
-      for (let i = 0; i < lista.length && tomadas.length < maxPalabras; i++) {
-        const p = lista[i];
-        if (tomadas.length > 0 && p.inicio - finAnterior > 1) break; // zona ya interpretada
-        if (!p.texto || esNumero(p.texto)) break;
+      if (!sinCabeza) {
+        const primera = lista[0];
+        if (!primera || !primera.texto || esNumero(primera.texto) || CORTE_PRODUCTO.has(primera.texto) ||
+            primera.texto === 'de' || primera.texto === 'del') return null;
+        // Un pescado conocido (aunque sea de varias palabras) o, si no, una palabra
+        const conocido = PRODUCTOS.map((p) => p.split(' ')).find((ws) => ws.every((w, k) =>
+          lista[k] && lista[k].texto === w && (k === 0 || lista[k].inicio - lista[k - 1].fin <= 1)));
+        const nCabeza = conocido ? conocido.length : 1;
+        for (; i < nCabeza; i++) tomadas.push(lista[i]);
+        finAnterior = tomadas[tomadas.length - 1].fin;
+        if (/[.,;:]$/.test(tomadas[tomadas.length - 1].bruto)) {
+          return { inicio: tomadas[0].inicio, fin: finAnterior };
+        }
+      }
 
-        if (p.texto === 'de' || p.texto === 'del') {
-          const siguiente = lista[i + 1];
-          if (tomadas.length === 0 || !siguiente || siguiente.inicio - p.fin > 1 ||
-              CORTE_PRODUCTO.has(siguiente.texto) || esNumero(siguiente.texto) ||
-              MESES.includes(siguiente.texto)) break;
-          tomadas.push(p);
-          finAnterior = p.fin;
+      while (i < lista.length && tomadas.length < maxPalabras) {
+        const p = lista[i];
+        if (p.inicio - finAnterior > 1) break; // zona ya interpretada
+        const siguiente = lista[i + 1];
+        const pegada = siguiente && siguiente.inicio - p.fin <= 1;
+
+        if ((p.texto === 'de' || p.texto === 'del') && pegada && tomadas.length &&
+            (ORIGENES.has(siguiente.texto) || PALABRAS_PRODUCTO.has(siguiente.texto) || DESCRIPTORES.has(siguiente.texto))) {
+          tomadas.push(p, siguiente);
+          finAnterior = siguiente.fin;
+          i += 2;
+          if (/[.,;:]$/.test(siguiente.bruto)) break;
           continue;
         }
-
-        if (CORTE_PRODUCTO.has(p.texto)) break;
-        const anterior = tomadas[tomadas.length - 1];
-        if (original && anterior && anterior.texto !== 'de' && anterior.texto !== 'del' &&
-            /^[A-ZÁÉÍÓÚÑ]/.test(original.charAt(p.inicio))) break;
-        tomadas.push(p);
-        finAnterior = p.fin;
-        if (/[.,;:]$/.test(p.bruto)) break;
+        if (DESCRIPTOR_DOBLE[p.texto] && pegada && DESCRIPTOR_DOBLE[p.texto].includes(siguiente.texto)) {
+          tomadas.push(p, siguiente);
+          finAnterior = siguiente.fin;
+          i += 2;
+          if (/[.,;:]$/.test(siguiente.bruto)) break;
+          continue;
+        }
+        if (DESCRIPTORES.has(p.texto)) {
+          tomadas.push(p);
+          finAnterior = p.fin;
+          i++;
+          if (/[.,;:]$/.test(p.bruto)) break;
+          continue;
+        }
+        break;
       }
 
       if (!tomadas.length) return null;
@@ -3834,8 +3925,10 @@
           posicion: c.inicio,
           producto: tramo ? textoProducto(original, tramo.inicio, tramo.fin) : null,
           kg: c.kg,
-          unidades: null,
-          cajas: c.cajas
+          unidades: c.unidades,
+          cajas: c.cajas,
+          envase: c.envase,
+          envases: c.envases
         });
         trabajo = tapar(trabajo, inicioTapar, finTapar);
       });
@@ -3885,7 +3978,7 @@
           inicioTapar = pegadas[n - 1].inicio;
         }
 
-        const detras = leerDescripcion(trabajo, e.fin, t.length, 3, original);
+        const detras = leerDescripcion(trabajo, e.fin, t.length, 3, original, true);
         const fin = detras && detras.inicio - e.fin <= 1 ? detras.fin : e.fin;
 
         productos.push({
@@ -3902,7 +3995,8 @@
       return {
         productos: productos
           .filter((p) => p.producto)
-          .map((p) => ({ producto: p.producto, kg: p.kg, unidades: p.unidades, cajas: p.cajas })),
+          .map((p) => ({ producto: p.producto, kg: p.kg, unidades: p.unidades, cajas: p.cajas,
+            envase: p.envase || null, envases: p.envases || null })),
         trabajo
       };
     }
@@ -4126,9 +4220,11 @@
       p.kg = q.kg || null;
       p.cajas = q.cajas || null;
       p.unidades = q.unidades || null;
+      p.envase = q.envase || null;
+      p.envases = q.envases || null;
     }
 
-    const tieneCantidad = (p) => !!(p.kg || p.unidades || p.cajas);
+    const tieneCantidad = hayCantidad;
 
     // Aplica la corrección sobre el encargo. Devuelve { cambios } o { error }.
     function aplicarCorreccion(e, c) {
@@ -4677,7 +4773,8 @@
       const productos = Array.isArray(e.productos)
         ? e.productos
           .filter((p) => p && typeof p.producto === 'string' && p.producto.trim())
-          .map((p) => ({ producto: p.producto.trim(), kg: numero(p.kg), unidades: numero(p.unidades), cajas: numero(p.cajas) }))
+          .map((p) => ({ producto: p.producto.trim(), kg: numero(p.kg), unidades: numero(p.unidades), cajas: numero(p.cajas),
+            envase: numero(p.envases) && texto(p.envase) ? texto(p.envase) : null, envases: texto(p.envase) ? numero(p.envases) : null }))
         : [];
       if (!productos.length) return null;
       return {
