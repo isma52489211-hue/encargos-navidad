@@ -3817,7 +3817,62 @@
         const m = regla.exec(t);
         if (m) return { tienda, inicio: m.index, fin: m.index + m[0].length };
       }
-      return null;
+      // Solo hay 4 pueblos: si una palabra suena parecida a uno, es ese
+      // ("Fueros" -> Zuheros, "Viena" -> Baena)
+      return puebloParecido(t);
+    }
+
+    // Cómo suena una palabra: sin h, v = b, z = s, ce/ci = se/si, qu = k...
+    function comoSuena(palabra) {
+      return palabra.replace(/h/g, '').replace(/v/g, 'b').replace(/z/g, 's')
+        .replace(/c(?=[ei])/g, 's').replace(/qu/g, 'k').replace(/c/g, 'k').replace(/ll/g, 'y');
+    }
+
+    function distancia(a, b) {
+      const fila = Array.from({ length: b.length + 1 }, (_, j) => j);
+      for (let i = 1; i <= a.length; i++) {
+        let anterior = fila[0];
+        fila[0] = i;
+        for (let j = 1; j <= b.length; j++) {
+          const guardado = fila[j];
+          fila[j] = Math.min(fila[j] + 1, fila[j - 1] + 1, anterior + (a[i - 1] === b[j - 1] ? 0 : 1));
+          anterior = guardado;
+        }
+      }
+      return fila[b.length];
+    }
+
+    const FORMAS_PUEBLO = [
+      ['Zuheros', ['zuheros', 'zueros']],
+      ['Baena', ['baena']],
+      ['Luque', ['luque']],
+      ['Doña Mencía', ['mencia', 'donamencia']]
+    ];
+
+    // Palabras corrientes que se parecen a un pueblo pero no lo son
+    const NO_SON_PUEBLO = new Set(['buena', 'buenas', 'bueno', 'buenos', 'viene', 'vienen', 'luego',
+      'lunes', 'menos', 'suenos', 'duena', 'llena', 'lleno', 'cena', 'pena', 'vena', 'nuevo', 'nueva']);
+
+    function puebloParecido(t) {
+      let mejor = null;
+      palabras(t).forEach((p) => {
+        const palabra = p.texto;
+        if (palabra.length < 4 || NO_SON_PUEBLO.has(palabra) || PALABRAS_PRODUCTO.has(palabra) || esNumero(palabra)) return;
+        const suena = comoSuena(palabra);
+        const margen = suena.length >= 7 ? 2 : 1;
+        FORMAS_PUEBLO.forEach(([tienda, formas]) => {
+          formas.forEach((forma) => {
+            const d = distancia(suena, comoSuena(forma));
+            if (d <= margen && (!mejor || d < mejor.d)) mejor = { tienda, d, inicio: p.inicio, fin: p.fin };
+          });
+        });
+      });
+      // "doña" justo delante también es parte del pueblo
+      if (mejor && mejor.tienda === 'Doña Mencía') {
+        const antes = /(?:dona|don)\s+$/.exec(t.slice(0, mejor.inicio));
+        if (antes) mejor.inicio = antes.index;
+      }
+      return mejor ? { tienda: mejor.tienda, inicio: mejor.inicio, fin: mejor.fin } : null;
     }
 
     function buscarSenal(t) {

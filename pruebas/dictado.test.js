@@ -3,6 +3,22 @@
 // Batería de frases cortas: cantidad + pescado + pueblo + nombre en cualquier orden.
 // Formato: [frase, nombre esperado, tienda esperada, [[producto, kg|cajas|ud, cantidad], ...]]
 const casos = [
+  // ---- Pueblos mal oídos: solo hay 4 ----
+  ["tres cajas de gambas para Julia en Fueros", "Julia", "Zuheros", [["gambas", "cajas", 3]]],
+  ["Fueros Julia tres cajas de gambas", "Julia", "Zuheros", [["gambas", "cajas", 3]]],
+  ["Viena Paco dos kilos de merluza", "Paco", "Baena", [["merluza", "kg", 2]]],
+  ["dos kilos de merluza para Paco en Viena", "Paco", "Baena", [["merluza", "kg", 2]]],
+  ["dos kilos de merluza para Antonio Luke", "Antonio", "Luque", [["merluza", "kg", 2]]],
+  ["dos kilos de merluza para Antonio en Luce", "Antonio", "Luque", [["merluza", "kg", 2]]],
+  ["Zuero Carmen un kilo de gambas", "Carmen", "Zuheros", [["gambas", "kg", 1]]],
+  ["un kilo de gambas Carmen Zuheross", "Carmen", "Zuheros", [["gambas", "kg", 1]]],
+  ["un kilo de gambas Carmen Suelos", "Carmen", "Zuheros", [["gambas", "kg", 1]]],
+  ["Mensía Rosa dos kilos de pulpo", "Rosa", "Doña Mencía", [["pulpo", "kg", 2]]],
+  ["dos kilos de pulpo para Rosa en doña Mencia", "Rosa", "Doña Mencía", [["pulpo", "kg", 2]]],
+  ["dos kilos de pulpo para Rosa en Doña Mensa", "Rosa", "Doña Mencía", [["pulpo", "kg", 2]]],
+  ["Baena una merluza buena para Elena", "Elena", "Baena", [["merluza buena", "ud", 1]]],
+  ["dos kilos de merluza para Elena", "Elena", null, [["merluza", "kg", 2]]],
+  ["dos kilos de merluza para Lucas en Baena", "Lucas", "Baena", [["merluza", "kg", 2]]],
   ["dos cajas de gambas y tres de langostinos para Julia Baena", "Julia", "Baena", [["gambas", "cajas", 2], ["langostinos", "cajas", 3]]],
   ["una caja de gambas y media de langostinos Julia Baena", "Julia", "Baena", [["gambas", "cajas", 1], ["langostinos", "cajas", 0.5]]],
   ["dos bolsas de almejas y tres de mejillones Paco Luque", "Paco", "Luque", [["almejas", "bolsa", 2], ["mejillones", "bolsa", 3]]],
