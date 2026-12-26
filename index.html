@@ -468,6 +468,28 @@
     }
 
     .dictado-resultado:empty { display: none; }
+
+    .encargo-abierto {
+      margin: 14px 0 0;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #e8f1ea;
+      border: 1px solid #b9d8c0;
+      text-align: left;
+      font-size: 0.95rem;
+    }
+
+    .encargo-abierto .ayuda-abierto { color: var(--gris); font-size: 0.88rem; }
+
+    .encargo-abierto button {
+      width: auto;
+      margin-top: 8px;
+      padding: 6px 12px;
+      font-size: 0.9rem;
+      border-radius: 999px;
+    }
+
+    .dictado-resultado ol { margin: 4px 0; padding-left: 22px; }
     .dictado-resultado ul { margin: 4px 0; padding-left: 20px; }
 
     .dictado-resultado .boton-deshacer,
@@ -1354,6 +1376,7 @@
           <button type="button" class="boton-voz" id="btn-voz" aria-label="Empezar a dictar">🎤</button>
           <p class="estado-voz" id="estado-voz">Toca para dictar</p>
           <p class="dictado-ejemplo">Di los datos en el orden que quieras y vuelve a tocar al terminar. Ejemplo: «Tres kilos de boquerones gordos y cinco de bacaladilla para Juan Pérez este jueves en Luque, señal pagada»<br>Para corregir uno ya guardado, empieza por «cambia», «añade», «quita» o «marca»: «cambia la fecha de Juan al viernes».</p>
+          <div class="encargo-abierto" id="encargo-abierto" hidden></div>
           <div class="dictado-resultado" id="dictado-resultado" aria-live="polite"></div>
         </div>
       </section>
@@ -3530,7 +3553,15 @@
       'corvina', 'trucha', 'truchas', 'bogavante', 'bogavantes', 'langosta', 'langostas', 'centollo',
       'centollos', 'necora', 'necoras', 'percebe', 'percebes', 'salmonete', 'salmonetes', 'jurel',
       'caballa', 'caballas', 'rosada', 'huevas', 'angulas', 'gulas', 'bacaladilla', 'bacaladillas',
-      'cazon', 'acedia', 'acedias', 'cabracho', 'gallo', 'gallos'
+      'cazon', 'acedia', 'acedias', 'cabracho', 'gallo', 'gallos',
+      'bacalaillo', 'bacalaillos', 'bacaladillo', 'bacaladillos', 'chirla', 'chirlas', 'gambon',
+      'gambones', 'choquito', 'choquitos', 'chopito', 'chopitos', 'puntillita', 'puntillitas',
+      'puntilla', 'puntillas', 'japuta', 'japutas', 'palometa', 'palometas', 'aguja', 'agujas',
+      'sargo', 'sargos', 'breca', 'brecas', 'herrera', 'herreras', 'cherne', 'abadejo', 'melva',
+      'melvas', 'chicharro', 'chicharros', 'anchoa', 'anchoas', 'cangrejo', 'cangrejos', 'centolla',
+      'centollas', 'camaron', 'camarones', 'galera', 'galeras', 'raya', 'rayas', 'mojama', 'panga',
+      'perca', 'colas de rape', 'cola de rape', 'cigalita', 'cigalitas', 'langostino tigre',
+      'langostinos tigre', 'calamarcito', 'calamarcitos', 'pijota', 'pijotas', 'pescaito'
     ].sort((a, b) => b.length - a.length);
 
     const PALABRAS_PRODUCTO = new Set(PRODUCTOS.join(' ').split(' '));
@@ -3643,11 +3674,11 @@
         [/\bun\s+cuarto(?:\s+de\s+kilo)?\b/g, () => 0.25],
         [new RegExp('\\b(' + cientos + ')\\s+gramos\\b', 'g'), (m) => CIENTOS[m[1]] / 1000],
         [/\bkilo\b/g, () => 1],
-        // "y medio de almejas": medio kilo
-        [/\bmedio(?=\s+de\s)/g, () => 0.5],
+        // "y medio de almejas": medio (de la medida anterior; si no hay, kilos)
+        [/\bmedi[oa](?=\s+de\s)/g, () => 0.5, 'heredar'],
         // "cinco de bacaladilla": en la pescadería, sin unidad se entiende kilos
         [new RegExp('\\b(\\d+(?:[.,]\\d+)?|' + num.replace(/\bun\|uno\|una\|/, '') + ')(?=\\s+de\\s+(?!(?:' + MESES.join('|') + ')\\b))', 'g'),
-          (m) => aNumero(m[1])]
+          (m) => aNumero(m[1]), 'heredar']
       ];
 
       const encontradas = [];
@@ -3663,7 +3694,8 @@
           if (valor > 0 && !solapa(inicio, fin)) {
             const redondeado = Math.round(valor * 1000) / 1000;
             encontradas.push({
-              kg: !tipo ? redondeado : null,
+              heredar: tipo === 'heredar',
+              kg: !tipo || tipo === 'heredar' ? redondeado : null,
               cajas: tipo === 'cajas' ? redondeado : null,
               unidades: tipo === 'unidades' ? redondeado : null,
               envase: tipo === 'envase' ? resultado.envase : null,
@@ -3674,7 +3706,19 @@
           }
         }
       }
-      return encontradas.sort((a, b) => a.inicio - b.inicio);
+      encontradas.sort((a, b) => a.inicio - b.inicio);
+
+      // "seis unidades de doradas y seis de lubinas": la cantidad sin medida
+      // toma la medida de la anterior (si no hay anterior, kilos)
+      encontradas.forEach((q, i) => {
+        const anterior = encontradas[i - 1];
+        if (!q.heredar || !anterior) return;
+        const valor = q.kg;
+        if (anterior.cajas) { q.kg = null; q.cajas = valor; }
+        else if (anterior.unidades) { q.kg = null; q.unidades = valor; }
+        else if (anterior.envases) { q.kg = null; q.envase = anterior.envase; q.envases = valor; }
+      });
+      return encontradas;
     }
 
     // ---------- Teléfono ----------
@@ -3905,21 +3949,32 @@
       let trabajo = t;
 
       // 1) Cada cantidad con su producto: "tres kilos de boquerones gordos"
+      // Orden de la frase: si antes de la primera cantidad ya hay un pescado conocido
+      // ("boquerones gordos 5 kilos, bacalaíllos 3 kilos…"), el pescado va delante
+      // de cada cantidad. Si no, va detrás ("5 kilos de boquerones…").
+      const tieneConocido = (tramo) => !!tramo &&
+        palabras(trabajo.slice(tramo.inicio, tramo.fin)).some((p) => PALABRAS_PRODUCTO.has(p.texto));
+      let pescadoDelante = false;
+
       cantidades.forEach((c, i) => {
         const siguiente = i + 1 < cantidades.length ? cantidades[i + 1].inicio : t.length;
         let desde = c.fin;
         const de = /^\s+(?:de|del)\s+/.exec(trabajo.slice(desde));
         if (de) desde += de[0].length;
 
-        let tramo = leerDescripcion(trabajo, desde, siguiente, 5, original);
-        let inicioTapar = c.inicio;
-        let finTapar = tramo ? tramo.fin : c.fin;
+        const adelante = leerDescripcion(trabajo, desde, siguiente, 5, original);
+        const atras = leerDescripcionAtras(trabajo, c.inicio, 4);
+        if (i === 0) pescadoDelante = !de && tieneConocido(atras);
 
-        // Sin producto detrás: "merluza, dos kilos"
-        if (!tramo) {
-          tramo = leerDescripcionAtras(trabajo, c.inicio, 4);
-          if (tramo) inicioTapar = tramo.inicio;
-        }
+        // Con "de" ("5 kilos de…") el pescado siempre va detrás
+        let usarAtras;
+        if (de) usarAtras = !adelante && !!atras;
+        else if (pescadoDelante) usarAtras = !!atras;
+        else usarAtras = !adelante && !!atras;
+
+        const tramo = usarAtras ? atras : adelante;
+        const inicioTapar = usarAtras ? atras.inicio : c.inicio;
+        const finTapar = usarAtras ? c.fin : (adelante ? adelante.fin : c.fin);
 
         productos.push({
           posicion: c.inicio,
@@ -4394,9 +4449,187 @@
     // Para pruebas desde la consola del navegador
     window.interpretarCorreccion = interpretarCorreccion;
 
-    function guardarDesdeDictado(texto) {
+    // =====================================================
+    // DICTADO: SEGUIR CON EL MISMO ENCARGO
+    // =====================================================
+    // Tras dictar un encargo, lo siguiente que se dicte (sin decir otro nombre,
+    // pueblo o fecha) se añade a ese mismo encargo durante unos minutos.
+    const MINUTOS_ENCARGO_ABIERTO = 3;
+    let encargoAbiertoId = null;
+    let encargoAbiertoHasta = 0;
+    let temporizadorAbierto = null;
+
+    function encargoAbierto() {
+      if (!encargoAbiertoId || Date.now() > encargoAbiertoHasta) return null;
+      const e = encargos.find((x) => x.id === encargoAbiertoId);
+      if (!e || (e.estado !== 'Pendiente' && e.estado !== 'Preparado')) return null;
+      return e;
+    }
+
+    function abrirEncargo(id) {
+      encargoAbiertoId = id;
+      encargoAbiertoHasta = Date.now() + MINUTOS_ENCARGO_ABIERTO * 60000;
+      clearTimeout(temporizadorAbierto);
+      temporizadorAbierto = setTimeout(pintarEncargoAbierto, MINUTOS_ENCARGO_ABIERTO * 60000 + 500);
+      pintarEncargoAbierto();
+    }
+
+    function cerrarEncargo() {
+      encargoAbiertoId = null;
+      clearTimeout(temporizadorAbierto);
+      pintarEncargoAbierto();
+    }
+
+    function pintarEncargoAbierto() {
+      const caja = document.getElementById('encargo-abierto');
+      const e = encargoAbierto();
+      if (!e) {
+        caja.hidden = true;
+        caja.innerHTML = '';
+        return;
+      }
+      caja.innerHTML = '📝 <strong>Siguiendo con el encargo de ' +
+        (e.nombre ? escaparHtml(e.nombre) : 'este cliente') + '</strong>' +
+        (e.tienda ? ' · ' + escaparHtml(e.tienda) : '') +
+        ' (' + e.productos.length + (e.productos.length === 1 ? ' producto' : ' productos') + ')' +
+        '<br><span class="ayuda-abierto">Lo que dictes ahora sin decir otro nombre se añade a este encargo.</span><br>';
+      const terminar = document.createElement('button');
+      terminar.type = 'button';
+      terminar.className = 'boton-secundario';
+      terminar.textContent = '✔ Terminar encargo';
+      terminar.addEventListener('click', () => {
+        cerrarEncargo();
+        mostrarToast('Encargo terminado. Lo siguiente que dictes será un encargo nuevo.');
+      });
+      caja.appendChild(terminar);
+      caja.hidden = false;
+    }
+
+    // ¿Lo dictado encaja con el encargo abierto? Si se dice otro nombre,
+    // otro pueblo, otra fecha u otro teléfono, es un encargo nuevo.
+    function puedeSeguirEncargo(e, datos) {
+      if (datos.nombre && e.nombre) {
+        const dichas = claveNombre(datos.nombre).split(' ').filter(Boolean);
+        const suyas = claveNombre(e.nombre).split(' ');
+        if (!dichas.every((p) => suyas.includes(p))) return false;
+      }
+      if (datos.tienda && e.tienda && datos.tienda !== e.tienda) return false;
+      if (datos.fecha && e.fechaRecogida && datos.fecha !== e.fechaRecogida) return false;
+      if (datos.telefono && e.telefono && digitosTelefono(datos.telefono) !== digitosTelefono(e.telefono)) return false;
+      return true;
+    }
+
+    function anadirAEncargoAbierto(e, datos, texto) {
+      const copia = JSON.parse(JSON.stringify(e));
+      const restaurar = () => {
+        const i = encargos.findIndex((x) => x.id === copia.id);
+        if (i !== -1) encargos[i] = JSON.parse(JSON.stringify(copia));
+      };
+
+      e.productos = e.productos.concat(datos.productos);
+      const completado = [];
+      if (!e.nombre && datos.nombre) { e.nombre = datos.nombre; completado.push('nombre'); }
+      if (!e.tienda && datos.tienda) { e.tienda = datos.tienda; completado.push('pueblo'); }
+      if (!e.fechaRecogida && datos.fecha) { e.fechaRecogida = datos.fecha; completado.push('fecha'); }
+      if (!e.telefono && datos.telefono) { e.telefono = datos.telefono; completado.push('teléfono'); }
+      if (datos.senal === true && !e.senalPagada) { e.senalPagada = true; completado.push('señal pagada'); }
+      e.fechaModificacion = new Date().toISOString();
+
+      resultadoDictado.innerHTML = '';
+      lineaDictado('He oído: «' + texto + '»');
+      if (!guardarEncargos()) {
+        restaurar();
+        lineaDictado('No se pudo guardar. Revisa el espacio del navegador.');
+        return;
+      }
+      anotarClienteDeEncargo(e);
+      pintarLista();
+      abrirEncargo(e.id);
+
+      const resumen = document.createElement('div');
+      resumen.innerHTML = '<strong>➕ Añadido al encargo de ' + (e.nombre ? escaparHtml(e.nombre) : 'este cliente') +
+        (e.tienda ? ' · ' + escaparHtml(e.tienda) : '') + ':</strong>' +
+        '<ul>' + datos.productos.map((p) => '<li>' + textoCantidad(p) + ' · ' + escaparHtml(p.producto) + '</li>').join('') + '</ul>' +
+        'Ahora lleva:' +
+        '<ol>' + e.productos.map((p) => '<li>' + textoCantidad(p) + ' · ' + escaparHtml(p.producto) + '</li>').join('') + '</ol>' +
+        (completado.length ? '📇 También he añadido: ' + escaparHtml(completado.join(', ')) + '.' : '');
+      resultadoDictado.appendChild(resumen);
+
+      const deshacer = document.createElement('button');
+      deshacer.type = 'button';
+      deshacer.className = 'boton-secundario boton-deshacer';
+      deshacer.style.marginRight = '8px';
+      deshacer.textContent = '↩️ Deshacer';
+      deshacer.addEventListener('click', () => {
+        restaurar();
+        guardarEncargos();
+        pintarLista();
+        abrirEncargo(copia.id);
+        resultadoDictado.textContent = 'Deshecho: el encargo está como antes.';
+      });
+      resultadoDictado.appendChild(deshacer);
+
+      const otro = document.createElement('button');
+      otro.type = 'button';
+      otro.className = 'boton-secundario boton-completar';
+      otro.textContent = '🆕 Es de otro cliente';
+      otro.addEventListener('click', () => {
+        restaurar();
+        guardarEncargos();
+        cerrarEncargo();
+        guardarDesdeDictado(texto, true); // se guarda como encargo nuevo
+      });
+      resultadoDictado.appendChild(otro);
+    }
+
+    // Completa los datos que le faltan al encargo abierto ("para Julia en Baena").
+    // Devuelve false si no hay nada que completar.
+    function completarEncargoAbierto(e, datos, texto) {
+      const cambios = [];
+      const copia = JSON.parse(JSON.stringify(e));
+      if (datos.nombre && !e.nombre) { e.nombre = datos.nombre; cambios.push('nombre: ' + datos.nombre); }
+      if (datos.tienda && !e.tienda) { e.tienda = datos.tienda; cambios.push('pueblo: ' + datos.tienda); }
+      if (datos.fecha && !e.fechaRecogida) { e.fechaRecogida = datos.fecha; cambios.push('fecha: ' + formatearFecha(datos.fecha)); }
+      if (datos.telefono && !e.telefono) { e.telefono = datos.telefono; cambios.push('teléfono: ' + datos.telefono); }
+      if (datos.senal === true && !e.senalPagada) { e.senalPagada = true; cambios.push('señal pagada'); }
+      if (!cambios.length) return false;
+
+      e.fechaModificacion = new Date().toISOString();
+      resultadoDictado.innerHTML = '';
+      lineaDictado('He oído: «' + texto + '»');
+      if (!guardarEncargos()) {
+        const i = encargos.findIndex((x) => x.id === copia.id);
+        if (i !== -1) encargos[i] = copia;
+        lineaDictado('No se pudo guardar. Revisa el espacio del navegador.');
+        return true;
+      }
+      anotarClienteDeEncargo(e);
+      pintarLista();
+      abrirEncargo(e.id);
+      const resumen = document.createElement('div');
+      resumen.innerHTML = '<strong>✏️ Completado el encargo:</strong><ul>' +
+        cambios.map((x) => '<li>' + escaparHtml(x) + '</li>').join('') + '</ul>';
+      resultadoDictado.appendChild(resumen);
+      const deshacer = document.createElement('button');
+      deshacer.type = 'button';
+      deshacer.className = 'boton-secundario boton-deshacer';
+      deshacer.textContent = '↩️ Deshacer';
+      deshacer.addEventListener('click', () => {
+        const i = encargos.findIndex((x) => x.id === copia.id);
+        if (i !== -1) encargos[i] = JSON.parse(JSON.stringify(copia));
+        guardarEncargos();
+        pintarLista();
+        abrirEncargo(copia.id);
+        resultadoDictado.textContent = 'Deshecho: el encargo está como antes.';
+      });
+      resultadoDictado.appendChild(deshacer);
+      return true;
+    }
+
+    // forzarNuevo: guardar como encargo nuevo aunque haya uno abierto
+    function guardarDesdeDictado(texto, forzarNuevo) {
       // ¿Es una corrección de un encargo ya guardado?
-      if (procesarCorreccion(texto)) return;
+      if (!forzarNuevo && procesarCorreccion(texto)) return;
 
       const datos = interpretarDictado(texto);
       resultadoDictado.innerHTML = '';
@@ -4406,10 +4639,23 @@
       resultadoDictado.appendChild(oido);
 
       if (!datos.productos.length) {
+        // Sin pescado, pero con nombre, pueblo, fecha o teléfono: completa el encargo abierto
+        const abierto = forzarNuevo ? null : encargoAbierto();
+        if (abierto && completarEncargoAbierto(abierto, datos, texto)) return;
+
         const mensaje = document.createElement('div');
         mensaje.textContent = '❌ No he entendido ningún producto, así que no he guardado nada. Prueba otra vez.';
         resultadoDictado.appendChild(mensaje);
         return;
+      }
+
+      // ¿Sigue siendo el mismo encargo que se acaba de dictar?
+      if (!forzarNuevo) {
+        const abierto = encargoAbierto();
+        if (abierto && puedeSeguirEncargo(abierto, datos)) {
+          anadirAEncargoAbierto(abierto, datos, texto);
+          return;
+        }
       }
 
       // Cliente habitual: completar con su historial lo que no se ha dicho.
@@ -4453,6 +4699,7 @@
       }
       anotarClienteDeEncargo(encargo);
       pintarLista();
+      abrirEncargo(encargo.id); // lo siguiente que se dicte se añade aquí
 
       const resumen = document.createElement('div');
       resumen.innerHTML = '<strong>✅ Guardado:</strong> ' +
@@ -4521,6 +4768,7 @@
         encargos = encargos.filter((e) => e.id !== encargo.id);
         seleccionados.delete(encargo.id);
         if (idEditando === encargo.id) salirEdicion();
+        if (encargoAbiertoId === encargo.id) cerrarEncargo();
         guardarEncargos();
         pintarLista();
         resultadoDictado.textContent = 'Encargo deshecho. Puedes dictarlo otra vez.';
